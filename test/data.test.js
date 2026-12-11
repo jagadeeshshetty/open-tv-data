@@ -25,6 +25,13 @@ assert.deepEqual(channels[1].langs, ['Albanian'])
 assert.equal(channels[1].logo, '', 'non-http logos are dropped')
 assert.deepEqual(channels[2].groups, [])
 
+// Free-TV style: the country is in group-title, so it becomes the country, not a category
+const byGroup = D.parseM3U(['Italy', 'VOD Italy', 'UK', '日本 / Japan', 'United Arab Emirates', 'Czech Republic', 'News', 'VOD Movies (EN)']
+  .map((g) => `#EXTINF:-1 group-title="${g}",X\nhttps://example.com/${encodeURIComponent(g)}.m3u8`).join('\n')).channels
+assert.deepEqual(byGroup.map((c) => c.country), ['IT', 'IT', 'GB', 'JP', 'AE', 'CZ', '', ''])
+assert.deepEqual(byGroup.map((c) => c.groups.join()), ['', '', '', '', '', '', 'News', 'VOD Movies (EN)'])
+assert.deepEqual(channels[1].groups, [], '"Albania" is a country, not a category')
+
 assert.equal(D.xmltvTime('20261209143000 +0530'), Date.UTC(2026, 11, 9, 9, 0))
 assert.equal(D.xmltvTime('20261209000000 -0100'), Date.UTC(2026, 11, 9, 1, 0))
 assert.equal(D.xmltvTime('20261209000000'), Date.UTC(2026, 11, 9))

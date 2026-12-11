@@ -46,6 +46,28 @@ const TVData = (() => {
       .replace(/[^\p{L}\p{N}]+/gu, '')
   }
 
+  // Some playlists (Free-TV) put the country in group-title: "Italy", "VOD Italy", "UK", "日本 / Japan". -> "IT", "GB", "JP"; '' for a category.
+  const NAME_ALIAS = { uk: 'GB', usa: 'US', korea: 'KR', 'south korea': 'KR', 'north korea': 'KP', turkey: 'TR', trinidad: 'TT', 'czech republic': 'CZ', macau: 'MO', 'hong kong': 'HK', 'bosnia and herzegovina': 'BA', kosovo: 'XK' }
+  let countryNames = null
+  function countryFromName(g) {
+    if (!countryNames) {
+      countryNames = new Map(Object.entries(NAME_ALIAS))
+      try {
+        const dn = new Intl.DisplayNames(['en'], { type: 'region' })
+        for (const part of TZ.replace(/\s/g, '').split(';')) {
+          const cc = part.split(':')[0]
+          const name = dn.of(cc)
+          if (name && name !== cc) countryNames.set(name.toLowerCase(), cc)
+        }
+      } catch {} // no Intl.DisplayNames: aliases only
+    }
+    for (const part of String(g || '').replace(/^vod\s+/i, '').split('/')) {
+      const cc = countryNames.get(part.trim().toLowerCase())
+      if (cc) return cc
+    }
+    return ''
+  }
+
   function parseM3U(text) {
     const lines = String(text || '').split(/\r?\n/)
     const channels = []
@@ -64,6 +86,14 @@ const TVData = (() => {
           const a = info.attrs
           const { name, quality, labels } = splitName(info.raw || a['tvg-name'] || line)
           const tvgId = a['tvg-id'] || ''
+          const groups = []
+          let named = ''
+          for (const g of (a['group-title'] || '').split(';').map((g) => g.trim())) {
+            if (!g || g === 'Undefined') continue
+            const cc = countryFromName(g)
+            if (cc) named ||= cc
+            else groups.push(g)
+          }
           channels.push({
             url: line,
             name,
@@ -71,8 +101,8 @@ const TVData = (() => {
             labels,
             tvgId,
             logo: isHttp(a['tvg-logo']) ? a['tvg-logo'] : '',
-            groups: (a['group-title'] || '').split(';').map((g) => g.trim()).filter((g) => g && g !== 'Undefined'),
-            country: iso((a['tvg-country'] || '').split(/[;,]/)[0].trim()) || countryFromId(tvgId),
+            groups,
+            country: iso((a['tvg-country'] || '').split(/[;,]/)[0].trim()) || countryFromId(tvgId) || named,
             langs: (a['tvg-language'] || '').split(/[;,]/).map((l) => l.trim()).filter(Boolean),
             states: [],
           })
