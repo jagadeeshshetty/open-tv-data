@@ -2,7 +2,7 @@ name: Publish
 
 on:
   schedule:
-    - cron: '23 2 * * *' # daily, 02:23 UTC
+    - cron: '30 23 * * *' # daily, 23:30 UTC (05:00 AM IST)
   workflow_dispatch:
   push:
     branches: [main]
