@@ -108,4 +108,20 @@ assert.equal(D.isBlocked('not a url', ['a.example']), false)
   assert.throws(() => read(['<html><body>not a guide</body></html>']), /not an XMLTV/)
 }
 
+// Country from the device: time zone first (current and old names), then a browser language's region
+{
+  const g = D.guessCountry
+  assert.equal(g('Asia/Kolkata'), 'IN')
+  assert.equal(g('Asia/Calcutta'), 'IN', 'Chrome reports the old name')
+  assert.equal(g('Asia/Kolkata', ['en-US']), 'IN', 'time zone wins over language')
+  assert.equal(g('America/Los_Angeles'), 'US')
+  assert.equal(g('Europe/London'), 'GB')
+  assert.equal(g('Asia/Rangoon'), 'MM', 'renamed zone added by hand')
+  assert.equal(g('UTC', ['en-IN', 'en']), 'IN', 'generic zone: language region')
+  assert.equal(g('Etc/GMT+5', ['zh-Hant-TW']), 'TW', 'region after a script subtag')
+  assert.equal(g('UTC', ['en-UK']), 'GB')
+  assert.equal(g('UTC', ['en', 'fr']), '')
+  assert.equal(g(undefined, []), '')
+}
+
 console.log('data.test.js: all passed')
