@@ -38,9 +38,46 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  notify:
+    needs: [build, deploy]
+    if: always() # mail on success and on failure
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # keep-alive: re-enabling the workflow resets GitHub's 60-day inactivity pause
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/publish.yml/enable"
+      - name: Mail the result
+        # Pinned to a commit (v24): this step holds the SMTP password.
+        uses: dawidd6/action-send-mail@27bf7a883db6de205849f760badd38a1a3ce0dd0
+        with:
+          server_address: smtp.gmail.com
+          server_port: 465
+          secure: true
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+          to: ${{ secrets.MAIL_TO }}
+          from: open-tv-data <${{ secrets.MAIL_USERNAME }}>
+          subject: "${{ needs.deploy.result == 'success' && '✅' || '❌' }} ${{ github.repository }}: publish ${{ needs.deploy.result == 'success' && 'succeeded' || 'FAILED' }}"
+          html_body: |
+            <h2>Publish ${{ needs.deploy.result == 'success' && 'succeeded' || 'failed' }}</h2>
+            <table cellpadding="4">
+              <tr><td><b>Build (tests + data)</b></td><td>${{ needs.build.result }}</td></tr>
+              <tr><td><b>Deploy to Pages</b></td><td>${{ needs.deploy.result }}</td></tr>
+              <tr><td><b>Trigger</b></td><td>${{ github.event_name }}</td></tr>
+              <tr><td><b>Branch</b></td><td>${{ github.ref_name }}</td></tr>
+              <tr><td><b>Commit</b></td><td><a href="${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}">${{ github.sha }}</a></td></tr>
+              <tr><td><b>Run #</b></td><td>${{ github.run_number }} (attempt ${{ github.run_attempt }})</td></tr>
+            </table>
+            <p><a href="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">Open the run and its logs</a>
+            · <a href="${{ needs.deploy.outputs.page_url || 'https://github.com/' }}">Published site</a></p>
